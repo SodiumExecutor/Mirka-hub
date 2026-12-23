@@ -1,4 +1,4 @@
-local MAIN_SCRIPT_URL = "https://githubusercontent.com"
+local MAIN_SCRIPT_URL = "https://raw.githubusercontent.com/SodiumExecutor/Mirka-hub/refs/heads/main/main.lua"
 local GET_KEY_LINK = "https://твой-будущий-сайт.com"
 local VALID_KEY = "HALF_PUNCH_2026"
 local SAVE_FILE = "MirkaHub_Key.txt"

@@ -1,5 +1,5 @@
-local MAIN_SCRIPT_URL = "https://raw.githubusercontent.com/SodiumExecutor/Mirka-hub/refs/heads/main/main.lua"
-local GET_KEY_LINK = "https://work.ink/2YEi/key-system"
+local MAIN_SCRIPT_URL = "ВСТАВЬ_СЮДА_RAW_ССЫЛКУ_НА_MAIN.LUA"
+local GET_KEY_LINK = "ВСТАВЬ_СЮДА_ССЫЛКУ_С_WORK.INK"
 local SAVE_FILE = "MirkaHub_Session.txt"
 local KEY_DURATION = 86400
 
@@ -7,6 +7,7 @@ local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
 local LP = game:GetService("Players").LocalPlayer
 local API_BASE = "https://" .. "work.ink/_api/v2/token/isValid/"
+local env = (getgenv and getgenv()) or _G
 
 local function VerifyKey(k)
     local cleanKey = string.gsub(k, "%s+", "")
@@ -23,11 +24,18 @@ local function StartCheat()
     loadstring(game:HttpGet(MAIN_SCRIPT_URL))()
 end
 
--- Проверка сохранённой сессии на 24 часа
-if isfile and readfile and isfile(SAVE_FILE) then
-    local savedTime = tonumber(readfile(SAVE_FILE))
+if env.MirkaHub_AuthTime and (os.time() - env.MirkaHub_AuthTime) < KEY_DURATION then
+    StartCheat()
+    return
+end
+
+local hasFile, fileData = pcall(function()
+    if isfile and readfile and isfile(SAVE_FILE) then return readfile(SAVE_FILE) end
+end)
+if hasFile and fileData then
+    local savedTime = tonumber(fileData)
     if savedTime and (os.time() - savedTime) < KEY_DURATION then
-        print("[Mirka Hub] Ключ загружен из памяти!")
+        env.MirkaHub_AuthTime = savedTime
         StartCheat()
         return
     end
@@ -93,11 +101,9 @@ end)
 CB.MouseButton1Click:Connect(function()
     CB.Text = "Проверка..."
     if VerifyKey(KB.Text) then
-        if writefile then
-            writefile(SAVE_FILE, tostring(os.time()))
-        else
-            warn("[Mirka Hub] Экзекутор не поддерживает writefile!")
-        end
+        local now = os.time()
+        env.MirkaHub_AuthTime = now
+        pcall(function() if writefile then writefile(SAVE_FILE, tostring(now)) end end)
         CB.Text = "Успешно!"
         task.wait(0.3)
         SGui:Destroy()

@@ -1,15 +1,48 @@
-local MAIN_SCRIPT_URL = "https://raw.githubusercontent.com/SodiumExecutor/Mirka-hub/refs/heads/main/main.lua"
+local MAIN_SCRIPT_URL = "ВСТАВЬ_СЮДА_СВОЮ_RAW_ССЫЛКУ_НА_MAIN.LUA"
 local GET_KEY_LINK = "https://work.ink/2YEi/key-system"
-local VALID_KEY = "HALF_PUNCH_2026"
 local SAVE_FILE = "MirkaHub_Key.txt"
 
 local CoreGui = game:GetService("CoreGui")
+local HttpService = game:GetService("HttpService")
 local LP = game:GetService("Players").LocalPlayer
 
-local function VerifyKey(k) return string.gsub(k, "%s+", "") == VALID_KEY end
-local function StartCheat() loadstring(game:HttpGet(MAIN_SCRIPT_URL))() end
+local API_BASE = "https://" .. "work.ink/_api/v2/token/isValid/"
 
-if isfile and readfile and isfile(SAVE_FILE) and VerifyKey(readfile(SAVE_FILE)) then StartCheat() return end
+local function VerifyKey(k)
+    local cleanKey = string.gsub(k, "%s+", "")
+    if cleanKey == "" then return false end
+    
+    local ok, response = pcall(function()
+        return game:HttpGet(API_BASE .. cleanKey)
+    end)
+    
+    if not ok then
+        warn("[Mirka Hub] Ошибка сети / HttpGet отключен в экзекуторе:", response)
+        return false
+    end
+
+    local decodedOk, data = pcall(function()
+        return HttpService:JSONDecode(response)
+    end)
+
+    if decodedOk and data and data.valid == true then
+        return true
+    else
+        warn("[Mirka Hub] Ответ сервера Work.ink:", response)
+        return false
+    end
+end
+
+local function StartCheat()
+    loadstring(game:HttpGet(MAIN_SCRIPT_URL))()
+end
+
+if isfile and readfile and isfile(SAVE_FILE) then
+    if VerifyKey(readfile(SAVE_FILE)) then
+        StartCheat()
+        return
+    end
+end
 
 local SGui = Instance.new("ScreenGui")
 SGui.Name = "KeySystemUI"
@@ -36,7 +69,7 @@ KB.Size = UDim2.new(0.85, 0, 0, 34)
 KB.Position = UDim2.new(0.075, 0, 0.3, 0)
 KB.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
 KB.TextColor3 = Color3.new(1, 1, 1)
-KB.PlaceholderText = "Введите ключ..."
+KB.PlaceholderText = "Вставьте ключ с сайта..."
 KB.Text = ""
 KB.Font = Enum.Font.Gotham
 Instance.new("UICorner", KB).CornerRadius = UDim.new(0, 6)
@@ -59,13 +92,28 @@ GB.TextColor3 = Color3.new(1, 1, 1)
 GB.Font = Enum.Font.GothamBold
 Instance.new("UICorner", GB).CornerRadius = UDim.new(0, 6)
 
-GB.MouseButton1Click:Connect(function() if setclipboard then setclipboard(GET_KEY_LINK) GB.Text = "Скопировано!" task.wait(2) GB.Text = "Получить ключ" end end)
+GB.MouseButton1Click:Connect(function()
+    if setclipboard then
+        setclipboard(GET_KEY_LINK)
+        GB.Text = "Ссылка скопирована!"
+        task.wait(2)
+        GB.Text = "Получить ключ"
+    end
+end)
+
 CB.MouseButton1Click:Connect(function()
+    CB.Text = "Проверка..."
     if VerifyKey(KB.Text) then
         if writefile then writefile(SAVE_FILE, KB.Text) end
-        CB.Text = "Успешно!" task.wait(0.3) SGui:Destroy() StartCheat()
+        CB.Text = "Успешно!"
+        task.wait(0.3)
+        SGui:Destroy()
+        StartCheat()
     else
-        CB.BackgroundColor3 = Color3.fromRGB(231, 76, 60) CB.Text = "Неверно!" task.wait(1.2)
-        CB.BackgroundColor3 = Color3.fromRGB(46, 204, 113) CB.Text = "Проверить"
+        CB.BackgroundColor3 = Color3.fromRGB(231, 76, 60)
+        CB.Text = "Неверный ключ!"
+        task.wait(1.2)
+        CB.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+        CB.Text = "Проверить"
     end
 end)

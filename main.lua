@@ -1,3 +1,9 @@
+if not (_G.MirkaAuth_8472 or shared.MirkaAuth_8472) then
+    game:GetService("Players").LocalPlayer:Kick("Запускайте Mirka Hub только через официальную Key System!")
+    return
+end
+_G.MirkaAuth_8472 = nil
+shared.MirkaAuth_8472 = nil
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")

@@ -19,9 +19,10 @@ local function VerifyKey(k)
 end
 
 local function StartCheat()
-    _G.MirkaAuth_8472 = true
-    shared.MirkaAuth_8472 = true
-    loadstring(game:HttpGet(MAIN_SCRIPT_URL))()
+    local func = loadstring(game:HttpGet(MAIN_SCRIPT_URL))
+    if func then
+        func("MirkaSecret_8472")
+    end
 end
 
 local isSaved = false

@@ -11,7 +11,7 @@ local UIS = game:GetService("UserInputService")
 local Cam = workspace.CurrentCamera
 local LP = Players.LocalPlayer
 
--- Clean up old UI if re-executed
+-- Clean up old UI
 pcall(function()
     if CoreGui:FindFirstChild("MirkaHub_UI") then CoreGui.MirkaHub_UI:Destroy() end
     if LP.PlayerGui:FindFirstChild("MirkaHub_UI") then LP.PlayerGui.MirkaHub_UI:Destroy() end
@@ -31,6 +31,7 @@ Main.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
 Main.BorderSizePixel = 0
 Main.Active = true
 Main.Draggable = true
+Main.ClipsDescendants = true
 Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 10)
 
 local MainStroke = Instance.new("UIStroke", Main)
@@ -51,7 +52,7 @@ TopCover.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
 TopCover.BorderSizePixel = 0
 
 local Title = Instance.new("TextLabel", TopBar)
-Title.Size = UDim2.new(0.6, 0, 1, 0)
+Title.Size = UDim2.new(0.65, 0, 1, 0)
 Title.Position = UDim2.new(0, 14, 0, 0)
 Title.BackgroundTransparency = 1
 Title.Text = "MIRKA HUB  <font color='#64748b'>|  Half Punch</font>"
@@ -71,28 +72,7 @@ MinBtn.Font = Enum.Font.GothamBold
 MinBtn.TextSize = 16
 Instance.new("UICorner", MinBtn).CornerRadius = UDim.new(0, 6)
 
-local OpenBtn = Instance.new("TextButton", Gui)
-OpenBtn.Size = UDim2.new(0, 110, 0, 32)
-OpenBtn.Position = UDim2.new(0.02, 0, 0.5, 0)
-OpenBtn.BackgroundColor3 = Color3.fromRGB(24, 24, 30)
-OpenBtn.Text = "Open Mirka Hub"
-OpenBtn.TextColor3 = Color3.fromRGB(240, 240, 245)
-OpenBtn.Font = Enum.Font.GothamBold
-OpenBtn.TextSize = 12
-OpenBtn.Visible = false
-Instance.new("UICorner", OpenBtn).CornerRadius = UDim.new(0, 8)
-Instance.new("UIStroke", OpenBtn).Color = Color3.fromRGB(55, 55, 70)
-
-MinBtn.MouseButton1Click:Connect(function() Main.Visible = false OpenBtn.Visible = true end)
-OpenBtn.MouseButton1Click:Connect(function() Main.Visible = true OpenBtn.Visible = false end)
-UIS.InputBegan:Connect(function(i, g)
-    if not g and i.KeyCode == Enum.KeyCode.RightShift then
-        Main.Visible = not Main.Visible
-        OpenBtn.Visible = not Main.Visible
-    end
-end)
-
--- Sidebar (Tabs)
+-- Sidebar & Pages
 local Sidebar = Instance.new("Frame", Main)
 Sidebar.Size = UDim2.new(0, 125, 1, -40)
 Sidebar.Position = UDim2.new(0, 0, 0, 40)
@@ -107,12 +87,38 @@ SideList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 local SidePad = Instance.new("UIPadding", Sidebar)
 SidePad.PaddingTop = UDim.new(0, 12)
 
--- Pages Container
 local PagesFolder = Instance.new("Frame", Main)
 PagesFolder.Size = UDim2.new(1, -135, 1, -50)
 PagesFolder.Position = UDim2.new(0, 130, 0, 45)
 PagesFolder.BackgroundTransparency = 1
 
+-- Compact Minimize / Expand Logic (Window shrinks to header bar)
+local isMinimized = false
+local function ToggleMinimize()
+    isMinimized = not isMinimized
+    if isMinimized then
+        Sidebar.Visible = false
+        PagesFolder.Visible = false
+        TopCover.Visible = false
+        Main.Size = UDim2.new(0, 230, 0, 40)
+        MinBtn.Text = "+"
+    else
+        Main.Size = UDim2.new(0, 480, 0, 320)
+        Sidebar.Visible = true
+        PagesFolder.Visible = true
+        TopCover.Visible = true
+        MinBtn.Text = "-"
+    end
+end
+
+MinBtn.MouseButton1Click:Connect(ToggleMinimize)
+UIS.InputBegan:Connect(function(i, g)
+    if not g and i.KeyCode == Enum.KeyCode.RightShift then
+        Main.Visible = not Main.Visible
+    end
+end)
+
+-- Tabs Builder
 local tabs = {}
 local function CreateTab(name)
     local TabBtn = Instance.new("TextButton", Sidebar)
@@ -229,76 +235,67 @@ local VisualsTab = CreateTab("Visuals")
 local PlayerTab = CreateTab("Player")
 
 -- ==========================================
--- COMBAT FEATURES
+-- COMBAT: DROPKICK MAGNET (FIXED FOR RAGDOLL/PHYSICS)
 -- ==========================================
 local magnetEnabled = false
 local lockedTarget = nil
 local magnetStartTime = 0
 local magnetSpeed = 35
-local bodyVel = nil
-local bodyGyro = nil
+local wasJumping = false
 
-local function StopMagnet()
-    lockedTarget = nil
-    if bodyVel then pcall(function() bodyVel:Destroy() end) bodyVel = nil end
-    if bodyGyro then pcall(function() bodyGyro:Destroy() end) bodyGyro = nil end
-    local char = LP.Character
-    local hum = char and char:FindFirstChild("Humanoid")
-    if hum then hum.AutoRotate = true end
+local function GetBestBodyPart(char)
+    if not char then return nil end
+    return char:FindFirstChild("HumanoidRootPart")
+        or char:FindFirstChild("UpperTorso")
+        or char:FindFirstChild("Torso")
+        or char:FindFirstChild("Head")
 end
 
-CreateToggle(CombatTab, "Dropkick Magnet", "Press Space to launch feet-first at 1 enemy (2s)", function(v)
-    magnetEnabled = v
-    if not v then StopMagnet() end
-end)
-
 local function FindSingleTarget()
-    local char = LP.Character
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if not root then return nil end
-    local closest, minDist = nil, 90
+    local myPart = GetBestBodyPart(LP.Character)
+    if not myPart then return nil end
+    local closest, minDist = nil, 100
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LP and p.Character then
-            local tRoot = p.Character:FindFirstChild("HumanoidRootPart")
-            local tHum = p.Character:FindFirstChild("Humanoid")
-            if tRoot and tHum and tHum.Health > 0 then
-                local dist = (tRoot.Position - root.Position).Magnitude
-                if dist < minDist then minDist, closest = dist, tRoot end
+            local tPart = GetBestBodyPart(p.Character)
+            local tHum = p.Character:FindFirstChildOfClass("Humanoid")
+            if tPart and (not tHum or tHum.Health > 0) then
+                local dist = (tPart.Position - myPart.Position).Magnitude
+                if dist < minDist then
+                    minDist = dist
+                    closest = tPart
+                end
             end
         end
     end
     return closest
 end
 
--- Reliable Jump Detection via JumpRequest
-UIS.JumpRequest:Connect(function()
-    if not magnetEnabled then return end
-    if lockedTarget then return end -- Only 1 target at a time
+local function TriggerDropkick()
+    if not magnetEnabled or lockedTarget then return end
     local char = LP.Character
-    local hum = char and char:FindFirstChild("Humanoid")
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if hum and root and hum.FloorMaterial ~= Enum.Material.Air then
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local myPart = GetBestBodyPart(char)
+    if myPart and (not hum or hum.FloorMaterial ~= Enum.Material.Air) then
         local target = FindSingleTarget()
         if target then
             lockedTarget = target
             magnetStartTime = tick()
             magnetSpeed = 35
-            hum.AutoRotate = false
-
-            -- Physics movers override Roblox gravity & walking controls cleanly
-            bodyVel = Instance.new("BodyVelocity")
-            bodyVel.MaxForce = Vector3.new(100000, 100000, 100000)
-            bodyVel.P = 1250
-            bodyVel.Velocity = Vector3.new(0, 20, 0)
-            bodyVel.Parent = root
-
-            bodyGyro = Instance.new("BodyGyro")
-            bodyGyro.MaxTorque = Vector3.new(100000, 100000, 100000)
-            bodyGyro.P = 3000
-            bodyGyro.D = 100
-            bodyGyro.Parent = root
         end
     end
+end
+
+-- Catch Space key regardless of GameProcessedEvent
+UIS.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.Space then
+        TriggerDropkick()
+    end
+end)
+
+CreateToggle(CombatTab, "Dropkick Magnet", "Press Space to launch feet-first at 1 enemy (2s)", function(v)
+    magnetEnabled = v
+    if not v then lockedTarget = nil end
 end)
 
 local hbEnabled = false
@@ -354,8 +351,8 @@ end)
 local speedEnabled = false
 CreateToggle(PlayerTab, "Speed Boost", "Increases walk speed to 35", function(v)
     speedEnabled = v
-    if not v and LP.Character and LP.Character:FindFirstChild("Humanoid") then
-        LP.Character.Humanoid.WalkSpeed = 16
+    if not v and LP.Character and LP.Character:FindFirstChildOfClass("Humanoid") then
+        LP.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
     end
 end)
 
@@ -365,7 +362,7 @@ CreateToggle(PlayerTab, "Anti-Ragdoll", "Prevents falling down from hits", funct
 end)
 
 -- ==========================================
--- LOOPS
+-- MAIN LOOPS
 -- ==========================================
 RunService.RenderStepped:Connect(function()
     for _, p in ipairs(Players:GetPlayers()) do
@@ -377,7 +374,7 @@ RunService.RenderStepped:Connect(function()
                 if h then h.Size, h.Transparency, h.CanCollide = Vector3.new(4, 4, 4), 0.75, false end
             end
             if skelEnabled and Drawing then
-                local hum = p.Character:FindFirstChild("Humanoid")
+                local hum = p.Character:FindFirstChildOfClass("Humanoid")
                 if hum and hum.Health > 0 then
                     local bones = p.Character:FindFirstChild("UpperTorso") and R15 or R6
                     if not skelLines[p] then
@@ -405,27 +402,40 @@ end)
 
 RunService.Heartbeat:Connect(function(dt)
     local char = LP.Character
-    local hum = char and char:FindFirstChild("Humanoid")
-    local root = char and char:FindFirstChild("HumanoidRootPart")
-    if hum and root then
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local myPart = GetBestBodyPart(char)
+
+    if hum then
         if speedEnabled then hum.WalkSpeed = 35 end
         if antiRagdoll and (hum:GetState() == Enum.HumanoidStateType.Physics or hum:GetState() == Enum.HumanoidStateType.FallingDown) then
             hum:ChangeState(Enum.HumanoidStateType.GettingUp)
         end
+        -- Backup jump detection via Humanoid.Jump
+        if hum.Jump and not wasJumping then
+            TriggerDropkick()
+        end
+        wasJumping = hum.Jump
+    end
 
-        -- Active Dropkick Magnet Physics
-        if magnetEnabled and lockedTarget and bodyVel and bodyGyro then
-            local elapsed = tick() - magnetStartTime
-            local tHum = lockedTarget.Parent and lockedTarget.Parent:FindFirstChild("Humanoid")
-            if elapsed > 2 or not lockedTarget.Parent or not tHum or tHum.Health <= 0 then
-                StopMagnet()
-            else
-                magnetSpeed = math.min(magnetSpeed + (175 * dt), 145)
-                local dir = (lockedTarget.Position - root.Position).Unit
-                bodyVel.Velocity = dir * magnetSpeed
-                -- Tilt feet-first toward target
-                bodyGyro.CFrame = CFrame.lookAt(root.Position, lockedTarget.Position) * CFrame.Angles(math.rad(90), 0, 0)
+    -- Active Dropkick Magnet (Direct Velocity + Feet-First Orientation)
+    if magnetEnabled and lockedTarget and myPart then
+        local elapsed = tick() - magnetStartTime
+        local tHum = lockedTarget.Parent and lockedTarget.Parent:FindFirstChildOfClass("Humanoid")
+        if elapsed > 2 or not lockedTarget.Parent or (tHum and tHum.Health <= 0) then
+            lockedTarget = nil
+        else
+            magnetSpeed = math.min(magnetSpeed + (185 * dt), 150)
+            local dir = (lockedTarget.Position - myPart.Position).Unit
+            local vel = dir * magnetSpeed
+            local lookCF = CFrame.lookAt(myPart.Position, lockedTarget.Position) * CFrame.Angles(math.rad(90), 0, 0)
+
+            -- Apply velocity to all character parts so ragdoll physics in Half Punch never resist it
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.AssemblyLinearVelocity = vel
+                end
             end
+            myPart.CFrame = lookCF
         end
     end
 end)

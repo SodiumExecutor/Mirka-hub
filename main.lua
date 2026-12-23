@@ -88,33 +88,50 @@ local function AddToggle(txt, cb)
     end)
 end
 
--- 1. MAGNET (Таран в прыжке к ближайшему игроку)
+-- 1. DROPKICK MAGNET (По Space, 1 цель, 2 сек, ногами вперёд)
 local magnetEnabled = false
-local magnetSpeed = 30
-AddToggle("Magnet (Таран к врагу в прыжке)", function(v)
+local lockedTarget = nil
+local magnetStartTime = 0
+local magnetSpeed = 35
+
+AddToggle("Dropkick Magnet (Прыжок на Space)", function(v)
     magnetEnabled = v
-    magnetSpeed = 30
+    if not v then lockedTarget = nil end
 end)
 
-local function GetClosestPlayer()
+local function FindSingleTarget()
     local char = LP.Character
     local root = char and char:FindFirstChild("HumanoidRootPart")
     if not root then return nil end
-    local closest, minDist = nil, 80 -- Максимальный радиус притяжения
+    local closest, minDist = nil, 80
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LP and p.Character then
             local tRoot = p.Character:FindFirstChild("HumanoidRootPart")
             local tHum = p.Character:FindFirstChild("Humanoid")
             if tRoot and tHum and tHum.Health > 0 then
                 local dist = (tRoot.Position - root.Position).Magnitude
-                if dist < minDist then
-                    minDist, closest = dist, tRoot
-                end
+                if dist < minDist then minDist, closest = dist, tRoot end
             end
         end
     end
     return closest
 end
+
+UIS.InputBegan:Connect(function(input, gpe)
+    if gpe or not magnetEnabled then return end
+    if input.KeyCode == Enum.KeyCode.Space then
+        local char = LP.Character
+        local hum = char and char:FindFirstChild("Humanoid")
+        if hum and hum.FloorMaterial ~= Enum.Material.Air then
+            local target = FindSingleTarget()
+            if target then
+                lockedTarget = target
+                magnetStartTime = tick()
+                magnetSpeed = 35
+            end
+        end
+    end
+end)
 
 -- 2. Физический Hitbox
 local hb = false
@@ -215,19 +232,18 @@ RunService.Heartbeat:Connect(function(dt)
         if ar and (hum:GetState() == Enum.HumanoidStateType.Physics or hum:GetState() == Enum.HumanoidStateType.FallingDown) then
             hum:ChangeState(Enum.HumanoidStateType.GettingUp)
         end
-        -- Логика разгона магнита в воздухе
-        if magnetEnabled then
-            local inAir = (hum.FloorMaterial == Enum.Material.Air)
-            if inAir then
-                local target = GetClosestPlayer()
-                if target then
-                    magnetSpeed = math.min(magnetSpeed + (180 * dt), 145) -- Разгон с 30 до 145
-                    local dir = (target.Position - root.Position).Unit
-                    root.AssemblyLinearVelocity = dir * magnetSpeed
-                    root.CFrame = CFrame.lookAt(root.Position, Vector3.new(target.Position.X, root.Position.Y, target.Position.Z))
-                end
+        -- Логика Dropkick Magnet (2 секунды, 1 цель, ногами вперёд)
+        if magnetEnabled and lockedTarget then
+            local elapsed = tick() - magnetStartTime
+            local tHum = lockedTarget.Parent and lockedTarget.Parent:FindFirstChild("Humanoid")
+            if elapsed > 2 or not lockedTarget.Parent or not tHum or tHum.Health <= 0 then
+                lockedTarget = nil -- Отпускаем через 2 секунды
             else
-                magnetSpeed = 30 -- Сброс скорости при приземлении
+                magnetSpeed = math.min(magnetSpeed + (160 * dt), 140)
+                local dir = (lockedTarget.Position - root.Position).Unit
+                root.AssemblyLinearVelocity = dir * magnetSpeed
+                -- Разворот ногами вперёд (горизонтальный наклон на 90 градусов к цели)
+                root.CFrame = CFrame.lookAt(root.Position, lockedTarget.Position) * CFrame.Angles(math.rad(90), 0, 0)
             end
         end
     end

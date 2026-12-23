@@ -1,4 +1,4 @@
-local MAIN_SCRIPT_URL = "ВСТАВЬ_СЮДА_RAW_ССЫЛКУ_НА_MAIN.LUA"
+local MAIN_SCRIPT_URL = "https://raw.githubusercontent.com/SodiumExecutor/Mirka-hub/refs/heads/main/main.lua"
 local GET_KEY_LINK = "https://work.ink/2YEi/key-system"
 local SAVE_FILE = "MirkaHub_OK.txt"
 

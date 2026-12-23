@@ -1,44 +1,33 @@
-local MAIN_SCRIPT_URL = "https://raw.githubusercontent.com/SodiumExecutor/Mirka-hub/refs/heads/main/main.lua"
-local GET_KEY_LINK = "https://work.ink/2YEi/key-system"
-local SAVE_FILE = "MirkaHub_Key.txt"
+local MAIN_SCRIPT_URL = "ВСТАВЬ_СЮДА_СВОЮ_RAW_ССЫЛКУ_НА_MAIN.LUA"
+local GET_KEY_LINK = "ВСТАВЬ_СЮДА_СВОЮ_ССЫЛКУ_С_WORK.INK"
+local SAVE_FILE = "MirkaHub_Session.txt"
+local KEY_DURATION = 86400
 
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
 local LP = game:GetService("Players").LocalPlayer
-
 local API_BASE = "https://" .. "work.ink/_api/v2/token/isValid/"
 
 local function VerifyKey(k)
     local cleanKey = string.gsub(k, "%s+", "")
     if cleanKey == "" then return false end
-    
-    local ok, response = pcall(function()
-        return game:HttpGet(API_BASE .. cleanKey)
-    end)
-    
-    if not ok then
-        warn("[Mirka Hub] Ошибка сети / HttpGet отключен в экзекуторе:", response)
-        return false
+    local ok, res = pcall(function() return game:HttpGet(API_BASE .. cleanKey) end)
+    if ok and res then
+        local dOk, data = pcall(function() return HttpService:JSONDecode(res) end)
+        if dOk and data and data.valid == true then return true end
     end
-
-    local decodedOk, data = pcall(function()
-        return HttpService:JSONDecode(response)
-    end)
-
-    if decodedOk and data and data.valid == true then
-        return true
-    else
-        warn("[Mirka Hub] Ответ сервера Work.ink:", response)
-        return false
-    end
+    return false
 end
 
 local function StartCheat()
     loadstring(game:HttpGet(MAIN_SCRIPT_URL))()
 end
 
+-- Проверка сохранённой сессии на 24 часа
 if isfile and readfile and isfile(SAVE_FILE) then
-    if VerifyKey(readfile(SAVE_FILE)) then
+    local savedTime = tonumber(readfile(SAVE_FILE))
+    if savedTime and (os.time() - savedTime) < KEY_DURATION then
+        print("[Mirka Hub] Ключ загружен из памяти!")
         StartCheat()
         return
     end
@@ -95,7 +84,7 @@ Instance.new("UICorner", GB).CornerRadius = UDim.new(0, 6)
 GB.MouseButton1Click:Connect(function()
     if setclipboard then
         setclipboard(GET_KEY_LINK)
-        GB.Text = "Ссылка скопирована!"
+        GB.Text = "Скопировано!"
         task.wait(2)
         GB.Text = "Получить ключ"
     end
@@ -104,7 +93,11 @@ end)
 CB.MouseButton1Click:Connect(function()
     CB.Text = "Проверка..."
     if VerifyKey(KB.Text) then
-        if writefile then writefile(SAVE_FILE, KB.Text) end
+        if writefile then
+            writefile(SAVE_FILE, tostring(os.time()))
+        else
+            warn("[Mirka Hub] Экзекутор не поддерживает writefile!")
+        end
         CB.Text = "Успешно!"
         task.wait(0.3)
         SGui:Destroy()

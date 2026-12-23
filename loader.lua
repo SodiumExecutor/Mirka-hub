@@ -1,7 +1,6 @@
-local MAIN_SCRIPT_URL = "https://raw.githubusercontent.com/SodiumExecutor/Mirka-hub/refs/heads/main/main.lua"
+local MAIN_SCRIPT_URL = "ВСТАВЬ_СЮДА_RAW_ССЫЛКУ_НА_MAIN.LUA"
 local GET_KEY_LINK = "https://work.ink/2YEi/key-system"
-local FOLDER_NAME = "MirkaHub"
-local SAVE_FILE = FOLDER_NAME .. "/key.txt"
+local SAVE_FILE = "MirkaHub_OK.txt"
 
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
@@ -11,43 +10,33 @@ local API_BASE = "https://" .. "work.ink/_api/v2/token/isValid/"
 local function VerifyKey(k)
     local cleanKey = string.gsub(tostring(k), "%s+", "")
     if cleanKey == "" then return false end
-    
-    local ok, res = pcall(function()
-        return game:HttpGet(API_BASE .. cleanKey)
-    end)
-    
+    local ok, res = pcall(function() return game:HttpGet(API_BASE .. cleanKey) end)
     if ok and res then
-        local dOk, data = pcall(function()
-            return HttpService:JSONDecode(res)
-        end)
-        if dOk and data and data.valid == true then
-            return true
-        end
+        local dOk, data = pcall(function() return HttpService:JSONDecode(res) end)
+        if dOk and data and data.valid == true then return true end
     end
     return false
 end
 
 local function StartCheat()
+    _G.MirkaAuth_8472 = true
+    shared.MirkaAuth_8472 = true
     loadstring(game:HttpGet(MAIN_SCRIPT_URL))()
 end
 
--- Проверка сохранённого ключа в папке Solara/workspace/MirkaHub
-local savedKey = nil
+local isSaved = false
 pcall(function()
-    if isfolder and not isfolder(FOLDER_NAME) and makefolder then
-        makefolder(FOLDER_NAME)
-    end
     if isfile and readfile and isfile(SAVE_FILE) then
-        savedKey = readfile(SAVE_FILE)
+        local t = tonumber(readfile(SAVE_FILE))
+        if t and (os.time() - t) < 86400 then isSaved = true end
     end
 end)
 
-if savedKey and VerifyKey(savedKey) then
+if isSaved then
     StartCheat()
     return
 end
 
--- Окно Key System
 local SGui = Instance.new("ScreenGui")
 SGui.Name = "KeySystemUI"
 pcall(function() SGui.Parent = CoreGui end)
@@ -107,12 +96,8 @@ end)
 
 CB.MouseButton1Click:Connect(function()
     CB.Text = "Проверка..."
-    local entered = KB.Text
-    if VerifyKey(entered) then
-        pcall(function()
-            if makefolder and isfolder and not isfolder(FOLDER_NAME) then makefolder(FOLDER_NAME) end
-            if writefile then writefile(SAVE_FILE, string.gsub(entered, "%s+", "")) end
-        end)
+    if VerifyKey(KB.Text) then
+        pcall(function() if writefile then writefile(SAVE_FILE, tostring(os.time())) end end)
         CB.Text = "Успешно!"
         task.wait(0.3)
         SGui:Destroy()

@@ -1,21 +1,28 @@
-local MAIN_SCRIPT_URL = "https://raw.githubusercontent.com/SodiumExecutor/Mirka-hub/refs/heads/main/main.lua"
-local GET_KEY_LINK = "https://work.ink/2YEi/key-system"
-local SAVE_FILE = "MirkaHub_Session.txt"
-local KEY_DURATION = 86400
+local MAIN_SCRIPT_URL = "ВСТАВЬ_СЮДА_RAW_ССЫЛКУ_НА_MAIN.LUA"
+local GET_KEY_LINK = "ВСТАВЬ_СЮДА_ССЫЛКУ_С_WORK.INK"
+local FOLDER_NAME = "MirkaHub"
+local SAVE_FILE = FOLDER_NAME .. "/key.txt"
 
 local CoreGui = game:GetService("CoreGui")
 local HttpService = game:GetService("HttpService")
 local LP = game:GetService("Players").LocalPlayer
 local API_BASE = "https://" .. "work.ink/_api/v2/token/isValid/"
-local env = (getgenv and getgenv()) or _G
 
 local function VerifyKey(k)
-    local cleanKey = string.gsub(k, "%s+", "")
+    local cleanKey = string.gsub(tostring(k), "%s+", "")
     if cleanKey == "" then return false end
-    local ok, res = pcall(function() return game:HttpGet(API_BASE .. cleanKey) end)
+    
+    local ok, res = pcall(function()
+        return game:HttpGet(API_BASE .. cleanKey)
+    end)
+    
     if ok and res then
-        local dOk, data = pcall(function() return HttpService:JSONDecode(res) end)
-        if dOk and data and data.valid == true then return true end
+        local dOk, data = pcall(function()
+            return HttpService:JSONDecode(res)
+        end)
+        if dOk and data and data.valid == true then
+            return true
+        end
     end
     return false
 end
@@ -24,23 +31,23 @@ local function StartCheat()
     loadstring(game:HttpGet(MAIN_SCRIPT_URL))()
 end
 
-if env.MirkaHub_AuthTime and (os.time() - env.MirkaHub_AuthTime) < KEY_DURATION then
+-- Проверка сохранённого ключа в папке Solara/workspace/MirkaHub
+local savedKey = nil
+pcall(function()
+    if isfolder and not isfolder(FOLDER_NAME) and makefolder then
+        makefolder(FOLDER_NAME)
+    end
+    if isfile and readfile and isfile(SAVE_FILE) then
+        savedKey = readfile(SAVE_FILE)
+    end
+end)
+
+if savedKey and VerifyKey(savedKey) then
     StartCheat()
     return
 end
 
-local hasFile, fileData = pcall(function()
-    if isfile and readfile and isfile(SAVE_FILE) then return readfile(SAVE_FILE) end
-end)
-if hasFile and fileData then
-    local savedTime = tonumber(fileData)
-    if savedTime and (os.time() - savedTime) < KEY_DURATION then
-        env.MirkaHub_AuthTime = savedTime
-        StartCheat()
-        return
-    end
-end
-
+-- Окно Key System
 local SGui = Instance.new("ScreenGui")
 SGui.Name = "KeySystemUI"
 pcall(function() SGui.Parent = CoreGui end)
@@ -100,10 +107,12 @@ end)
 
 CB.MouseButton1Click:Connect(function()
     CB.Text = "Проверка..."
-    if VerifyKey(KB.Text) then
-        local now = os.time()
-        env.MirkaHub_AuthTime = now
-        pcall(function() if writefile then writefile(SAVE_FILE, tostring(now)) end end)
+    local entered = KB.Text
+    if VerifyKey(entered) then
+        pcall(function()
+            if makefolder and isfolder and not isfolder(FOLDER_NAME) then makefolder(FOLDER_NAME) end
+            if writefile then writefile(SAVE_FILE, string.gsub(entered, "%s+", "")) end
+        end)
         CB.Text = "Успешно!"
         task.wait(0.3)
         SGui:Destroy()

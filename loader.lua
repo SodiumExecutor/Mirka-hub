@@ -1,0 +1,71 @@
+local MAIN_SCRIPT_URL = "https://githubusercontent.com"
+local GET_KEY_LINK = "https://твой-будущий-сайт.com"
+local VALID_KEY = "HALF_PUNCH_2026"
+local SAVE_FILE = "MirkaHub_Key.txt"
+
+local CoreGui = game:GetService("CoreGui")
+local LP = game:GetService("Players").LocalPlayer
+
+local function VerifyKey(k) return string.gsub(k, "%s+", "") == VALID_KEY end
+local function StartCheat() loadstring(game:HttpGet(MAIN_SCRIPT_URL))() end
+
+if isfile and readfile and isfile(SAVE_FILE) and VerifyKey(readfile(SAVE_FILE)) then StartCheat() return end
+
+local SGui = Instance.new("ScreenGui")
+SGui.Name = "KeySystemUI"
+pcall(function() SGui.Parent = CoreGui end)
+if not SGui.Parent then SGui.Parent = LP:WaitForChild("PlayerGui") end
+
+local MF = Instance.new("Frame", SGui)
+MF.Size = UDim2.new(0, 340, 0, 170)
+MF.Position = UDim2.new(0.5, -170, 0.5, -85)
+MF.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+MF.Active, MF.Draggable = true, true
+Instance.new("UICorner", MF).CornerRadius = UDim.new(0, 8)
+
+local T = Instance.new("TextLabel", MF)
+T.Size = UDim2.new(1, 0, 0, 38)
+T.BackgroundTransparency = 1
+T.Text = "Mirka Hub | Key System"
+T.TextColor3 = Color3.new(1, 1, 1)
+T.Font = Enum.Font.GothamBold
+T.TextSize = 15
+
+local KB = Instance.new("TextBox", MF)
+KB.Size = UDim2.new(0.85, 0, 0, 34)
+KB.Position = UDim2.new(0.075, 0, 0.3, 0)
+KB.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+KB.TextColor3 = Color3.new(1, 1, 1)
+KB.PlaceholderText = "Введите ключ..."
+KB.Text = ""
+KB.Font = Enum.Font.Gotham
+Instance.new("UICorner", KB).CornerRadius = UDim.new(0, 6)
+
+local CB = Instance.new("TextButton", MF)
+CB.Size = UDim2.new(0.4, 0, 0, 34)
+CB.Position = UDim2.new(0.075, 0, 0.65, 0)
+CB.BackgroundColor3 = Color3.fromRGB(46, 204, 113)
+CB.Text = "Проверить"
+CB.TextColor3 = Color3.new(1, 1, 1)
+CB.Font = Enum.Font.GothamBold
+Instance.new("UICorner", CB).CornerRadius = UDim.new(0, 6)
+
+local GB = Instance.new("TextButton", MF)
+GB.Size = UDim2.new(0.4, 0, 0, 34)
+GB.Position = UDim2.new(0.525, 0, 0.65, 0)
+GB.BackgroundColor3 = Color3.fromRGB(52, 152, 219)
+GB.Text = "Получить ключ"
+GB.TextColor3 = Color3.new(1, 1, 1)
+GB.Font = Enum.Font.GothamBold
+Instance.new("UICorner", GB).CornerRadius = UDim.new(0, 6)
+
+GB.MouseButton1Click:Connect(function() if setclipboard then setclipboard(GET_KEY_LINK) GB.Text = "Скопировано!" task.wait(2) GB.Text = "Получить ключ" end end)
+CB.MouseButton1Click:Connect(function()
+    if VerifyKey(KB.Text) then
+        if writefile then writefile(SAVE_FILE, KB.Text) end
+        CB.Text = "Успешно!" task.wait(0.3) SGui:Destroy() StartCheat()
+    else
+        CB.BackgroundColor3 = Color3.fromRGB(231, 76, 60) CB.Text = "Неверно!" task.wait(1.2)
+        CB.BackgroundColor3 = Color3.fromRGB(46, 204, 113) CB.Text = "Проверить"
+    end
+end)

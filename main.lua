@@ -17,8 +17,8 @@ pcall(function() Gui.Parent = CoreGui end)
 if not Gui.Parent then Gui.Parent = LP:WaitForChild("PlayerGui") end
 
 local Main = Instance.new("Frame", Gui)
-Main.Size = UDim2.new(0, 400, 0, 310)
-Main.Position = UDim2.new(0.5, -200, 0.5, -155)
+Main.Size = UDim2.new(0, 400, 0, 340)
+Main.Position = UDim2.new(0.5, -200, 0.5, -170)
 Main.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
 Main.Active, Main.Draggable = true, true
 Instance.new("UICorner", Main).CornerRadius = UDim.new(0, 10)
@@ -32,7 +32,7 @@ local Title = Instance.new("TextLabel", Header)
 Title.Size = UDim2.new(0.8, 0, 1, 0)
 Title.Position = UDim2.new(0.04, 0, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "Half Punch Hub | [RightShift]"
+Title.Text = "Mirka Hub | [RightShift]"
 Title.TextColor3 = Color3.new(1, 1, 1)
 Title.Font = Enum.Font.GothamBold
 Title.TextSize = 14
@@ -62,10 +62,11 @@ Close.MouseButton1Click:Connect(function() Main.Visible = false Open.Visible = t
 UIS.InputBegan:Connect(function(i, g) if not g and i.KeyCode == Enum.KeyCode.RightShift then Main.Visible = not Main.Visible Open.Visible = not Main.Visible end end)
 
 local List = Instance.new("ScrollingFrame", Main)
-List.Size = UDim2.new(0.92, 0, 0.82, 0)
-List.Position = UDim2.new(0.04, 0, 0.15, 0)
+List.Size = UDim2.new(0.92, 0, 0.83, 0)
+List.Position = UDim2.new(0.04, 0, 0.14, 0)
 List.BackgroundTransparency = 1
 List.ScrollBarThickness = 4
+List.CanvasSize = UDim2.new(0, 0, 0, 340)
 Instance.new("UIListLayout", List).Padding = UDim.new(0, 8)
 
 local function AddToggle(txt, cb)
@@ -87,6 +88,35 @@ local function AddToggle(txt, cb)
     end)
 end
 
+-- 1. MAGNET (Таран в прыжке к ближайшему игроку)
+local magnetEnabled = false
+local magnetSpeed = 30
+AddToggle("Magnet (Таран к врагу в прыжке)", function(v)
+    magnetEnabled = v
+    magnetSpeed = 30
+end)
+
+local function GetClosestPlayer()
+    local char = LP.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+    local closest, minDist = nil, 80 -- Максимальный радиус притяжения
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and p.Character then
+            local tRoot = p.Character:FindFirstChild("HumanoidRootPart")
+            local tHum = p.Character:FindFirstChild("Humanoid")
+            if tRoot and tHum and tHum.Health > 0 then
+                local dist = (tRoot.Position - root.Position).Magnitude
+                if dist < minDist then
+                    minDist, closest = dist, tRoot
+                end
+            end
+        end
+    end
+    return closest
+end
+
+-- 2. Физический Hitbox
 local hb = false
 AddToggle("Физический Hitbox (Торс/Голова)", function(v)
     hb = v
@@ -102,6 +132,7 @@ AddToggle("Физический Hitbox (Торс/Голова)", function(v)
     end
 end)
 
+-- 3. Skeleton Body ESP
 local skelEnabled, skelLines = false, {}
 local R15 = {{"Head","UpperTorso"},{"UpperTorso","LowerTorso"},{"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},{"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"RightLowerArm","RightHand"},{"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LeftLowerLeg","LeftFoot"},{"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"},{"RightLowerLeg","RightFoot"}}
 local R6 = {{"Head","Torso"},{"Torso","Left Arm"},{"Torso","Right Arm"},{"Torso","Left Leg"},{"Torso","Right Leg"}}
@@ -155,6 +186,7 @@ RunService.RenderStepped:Connect(function()
     end
 end)
 
+-- 4. Highlight ESP, Speed, Anti-Ragdoll
 AddToggle("Подсветка контура (Highlight ESP)", function(v)
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LP and p.Character then
@@ -174,12 +206,29 @@ AddToggle("Быстрый бег (Speed 35)", function(v)
 end)
 AddToggle("Анти-падение (Anti-Ragdoll)", function(v) ar = v end)
 
-RunService.Heartbeat:Connect(function()
-    if LP.Character and LP.Character:FindFirstChild("Humanoid") then
-        local h = LP.Character.Humanoid
-        if sp then h.WalkSpeed = 35 end
-        if ar and (h:GetState() == Enum.HumanoidStateType.Physics or h:GetState() == Enum.HumanoidStateType.FallingDown) then
-            h:ChangeState(Enum.HumanoidStateType.GettingUp)
+RunService.Heartbeat:Connect(function(dt)
+    local char = LP.Character
+    local hum = char and char:FindFirstChild("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if hum and root then
+        if sp then hum.WalkSpeed = 35 end
+        if ar and (hum:GetState() == Enum.HumanoidStateType.Physics or hum:GetState() == Enum.HumanoidStateType.FallingDown) then
+            hum:ChangeState(Enum.HumanoidStateType.GettingUp)
+        end
+        -- Логика разгона магнита в воздухе
+        if magnetEnabled then
+            local inAir = (hum.FloorMaterial == Enum.Material.Air)
+            if inAir then
+                local target = GetClosestPlayer()
+                if target then
+                    magnetSpeed = math.min(magnetSpeed + (180 * dt), 145) -- Разгон с 30 до 145
+                    local dir = (target.Position - root.Position).Unit
+                    root.AssemblyLinearVelocity = dir * magnetSpeed
+                    root.CFrame = CFrame.lookAt(root.Position, Vector3.new(target.Position.X, root.Position.Y, target.Position.Z))
+                end
+            else
+                magnetSpeed = 30 -- Сброс скорости при приземлении
+            end
         end
     end
 end)
